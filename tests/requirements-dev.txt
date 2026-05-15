@@ -1,0 +1,5 @@
+# Test-only deps. Install: pip install -r tests/requirements-dev.txt
+# Runtime deps live in scripts/requirements.txt and must also be installed
+# (the tests import the engine modules, which import httpx/selectolax/etc.).
+pytest>=8.0
+-r ../scripts/requirements.txt

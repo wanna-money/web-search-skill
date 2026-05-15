@@ -1,0 +1,196 @@
+{
+  "openai": [
+    {
+      "type": "function",
+      "function": {
+        "name": "search",
+        "description": "Search the web and return a ranked list of {title, url, snippet}. Use this to discover candidate URLs for a topic. Prefer limit<=5 unless you need breadth. Picks a Chinese engine automatically for Chinese queries.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Free-form search query. Be specific; 'langgraph vs autogen benchmarks 2025' beats 'langgraph'."
+            },
+            "engine": {
+              "type": "string",
+              "enum": ["auto", "duckduckgo", "bing", "brave", "baidu", "sogou", "searxng", "bing_api"],
+              "default": "auto",
+              "description": "Usually leave as 'auto'. Use 'searxng' for best recall at the cost of latency."
+            },
+            "limit": {
+              "type": "integer",
+              "default": 5,
+              "minimum": 1,
+              "maximum": 20,
+              "description": "Max results. Small is better — 3-5 for most tasks."
+            }
+          },
+          "required": ["query"]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "extract",
+        "description": "Fetch a single URL and return clean Markdown + metadata. Use after 'search' to read the pages you actually want. Strips nav/ads/cookies. Set render=true only for JS-heavy SPAs.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string",
+              "description": "Absolute URL to fetch."
+            },
+            "render": {
+              "type": "boolean",
+              "default": false,
+              "description": "Use Playwright to run JavaScript. Slow (~2-5s). Only when static fetch returns empty content."
+            }
+          },
+          "required": ["url"]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "answer",
+        "description": "One-shot grounded answer with citations. Internally runs search + extract + extractive synthesis. Prefer this over chaining search+extract yourself for simple research questions.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Natural-language question."
+            },
+            "top_k": {
+              "type": "integer",
+              "default": 3,
+              "minimum": 1,
+              "maximum": 8,
+              "description": "Number of source documents to synthesize from."
+            },
+            "engine": {
+              "type": "string",
+              "enum": ["auto", "duckduckgo", "bing", "brave", "baidu", "sogou", "searxng", "bing_api"],
+              "default": "auto"
+            }
+          },
+          "required": ["query"]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "crawl",
+        "description": "BFS-crawl a site from a seed URL. Use for 'read everything under docs.example.com' tasks. Bounded by max_pages/max_depth, respects robots.txt. For just a sitemap, set mode='map'.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "seed": {
+              "type": "string",
+              "description": "Starting URL (absolute)."
+            },
+            "mode": {
+              "type": "string",
+              "enum": ["crawl", "map"],
+              "default": "crawl",
+              "description": "'map' returns URLs only; 'crawl' fetches and parses each page."
+            },
+            "max_pages": {
+              "type": "integer",
+              "default": 20,
+              "minimum": 1,
+              "maximum": 200,
+              "description": "Hard cap on pages fetched. Keep low unless the task explicitly needs more."
+            },
+            "max_depth": {
+              "type": "integer",
+              "default": 2,
+              "minimum": 0,
+              "maximum": 6,
+              "description": "BFS depth from the seed. 0 = seed only."
+            },
+            "same_host": {
+              "type": "boolean",
+              "default": true,
+              "description": "When false, follows links off the seed's host. Use rarely."
+            },
+            "include_content": {
+              "type": "boolean",
+              "default": true,
+              "description": "Set false for a lightweight sitemap response (no markdown bodies)."
+            }
+          },
+          "required": ["seed"]
+        }
+      }
+    }
+  ],
+  "anthropic": [
+    {
+      "name": "search",
+      "description": "Search the web and return a ranked list of {title, url, snippet}. Use this to discover candidate URLs for a topic. Prefer limit<=5 unless you need breadth. Picks a Chinese engine automatically for Chinese queries.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "description": "Free-form search query."},
+          "engine": {
+            "type": "string",
+            "enum": ["auto", "duckduckgo", "bing", "brave", "baidu", "sogou", "searxng", "bing_api"],
+            "default": "auto"
+          },
+          "limit": {"type": "integer", "default": 5, "minimum": 1, "maximum": 20}
+        },
+        "required": ["query"]
+      }
+    },
+    {
+      "name": "extract",
+      "description": "Fetch a single URL and return clean Markdown + metadata. Use after 'search' to read the pages you actually want. Strips nav/ads/cookies.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "url": {"type": "string", "description": "Absolute URL to fetch."},
+          "render": {"type": "boolean", "default": false, "description": "Use Playwright for JS-rendered pages."}
+        },
+        "required": ["url"]
+      }
+    },
+    {
+      "name": "answer",
+      "description": "One-shot grounded answer with citations. Internally runs search + extract + extractive synthesis. Prefer this over chaining search+extract yourself for simple research questions.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string"},
+          "top_k": {"type": "integer", "default": 3, "minimum": 1, "maximum": 8},
+          "engine": {
+            "type": "string",
+            "enum": ["auto", "duckduckgo", "bing", "brave", "baidu", "sogou", "searxng", "bing_api"],
+            "default": "auto"
+          }
+        },
+        "required": ["query"]
+      }
+    },
+    {
+      "name": "crawl",
+      "description": "BFS-crawl a site from a seed URL. Use for 'read everything under docs.example.com' tasks. Bounded by max_pages/max_depth, respects robots.txt. For just a sitemap, set mode='map'.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "seed": {"type": "string"},
+          "mode": {"type": "string", "enum": ["crawl", "map"], "default": "crawl"},
+          "max_pages": {"type": "integer", "default": 20, "minimum": 1, "maximum": 200},
+          "max_depth": {"type": "integer", "default": 2, "minimum": 0, "maximum": 6},
+          "same_host": {"type": "boolean", "default": true},
+          "include_content": {"type": "boolean", "default": true}
+        },
+        "required": ["seed"]
+      }
+    }
+  ]
+}
